@@ -2,7 +2,7 @@
 //
 // One request to Open-Meteo (no API key, no account) returns current, hourly and
 // daily data together, so a refresh is a single ~4 KB GET. Coordinates come from
-// config.json when set, otherwise from a one-off IP lookup; both the location and
+// config.json when set, otherwise from GeoClue (IP lookup as fallback); both the location and
 // the last good payload are cached to disk so the card is populated instantly on
 // restart and keeps showing last-known values while offline.
 //
@@ -58,10 +58,13 @@ Item {
     property real weekMax: 0
 
     readonly property bool imperial: Config.weatherUnits === "imperial"
+    readonly property string unit:   imperial ? "°F" : "°C"   // appended to every displayed temperature
 
     // ── Internals ─────────────────────────────────────────────────────────
     readonly property string _cachePath:
         Quickshell.env("HOME") + "/.local/share/quickshell/weather.json"
+    readonly property string _locateScript:
+        Quickshell.env("HOME") + "/.config/quickshell/bar/scripts/geoclue_locate.sh"
 
     property bool _locationKnown: false
     property real _geoResolvedAt: 0
@@ -212,7 +215,7 @@ Item {
 
     function _resolveLocation() {
         if (geoProc.running) return
-        // ip-api.com's free tier is HTTP-only. Setting weatherLatitude /
+        // GeoClue, falling back to ip-api.com. Setting weatherLatitude /
         // weatherLongitude in config.json skips this call entirely.
         _geoOk  = false
         loading = true
@@ -222,8 +225,7 @@ Item {
 
     Process {
         id: geoProc
-        command: ["sh", "-c",
-            "curl -sfS -m 8 'http://ip-api.com/json/?fields=status,city,lat,lon'"]
+        command: [root._locateScript]
         // waitForEnd holds `exited` back until the stream is drained, so the
         // branch below always sees the parsed result.
         onExited: (exitCode, exitStatus) => {

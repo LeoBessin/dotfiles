@@ -29,6 +29,10 @@ Item {
     }
 
     // ── Rounded mask (visible but covered by base Rectangle above it) ───
+    // It has to stay visible and opaque: MultiEffect silently drops maskSource
+    // when the mask item is not rendered, so neither visible: false nor
+    // opacity: 0 works here — verified, both leave the art unrounded. Hence the
+    // opaque base below rather than the translucent lift the other cards use.
     Rectangle {
         id: bgMask
         anchors.fill:  parent
@@ -36,11 +40,13 @@ Item {
         layer.enabled: true
     }
 
-    // ── Base dark background ─────────────────────────────────────────────
+    // ── Base surface ─────────────────────────────────────────────────────
+    // Opaque, and tuned to land on the same tone as the weather and battery
+    // cards — see Theme.notifMediaBg.
     Rectangle {
         anchors.fill: parent
         radius: Theme.radius
-        color:  "#0d0b1a"
+        color:  Theme.notifMediaBg
     }
 
     // ── Blurred album art source (hidden — rendered via MultiEffect) ─────
@@ -55,9 +61,11 @@ Item {
 
     // ── Blurred album art with rounded clipping ───────────────────────────
     MultiEffect {
+        id: artBlur
         anchors.fill:       parent
         source:             bgArt
         visible:            root.player !== null && (root.player.trackArtUrl || "") !== ""
+        opacity:            Theme.notifMediaArtAlpha
         autoPaddingEnabled: false
         blurEnabled:        true
         blur:               1.0
@@ -70,11 +78,22 @@ Item {
     }
 
     // ── Dark scrim over blur ─────────────────────────────────────────────
+    // Only earns its keep when there is art to read text over; with none, the
+    // base is already at the panel's card tone and a scrim would darken it
+    // below the neighbouring cards.
     Rectangle {
         anchors.fill: parent
-        color:        Qt.rgba(0.05, 0.04, 0.12, 0.58)
+        visible:      artBlur.visible
+        color:        Theme.notifMediaScrim
         radius:       Theme.radius
-        border.color: Qt.rgba(0.70, 0.62, 0.86, 0.30)
+    }
+
+    // ── Outline ──────────────────────────────────────────────────────────
+    Rectangle {
+        anchors.fill: parent
+        color:        "transparent"
+        radius:       Theme.radius
+        border.color: Theme.notifBorderDim
         border.width: 1
     }
 

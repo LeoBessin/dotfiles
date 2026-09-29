@@ -52,6 +52,22 @@ QtObject {
     readonly property color notifGroupHoverBg:   Qt.rgba(0.18, 0.17, 0.30, 0.85)  // group header hover
     readonly property color notifBadgeDimBg:     Qt.rgba(0.70, 0.62, 0.86, 0.25)  // read count badge background
 
+    // Content cards inside the panel — weather, batteries. notifCardBg is tuned
+    // for notification cards, where a distinct slab is the point. These cards
+    // are much larger, so the same fill reads as a second background fighting
+    // the panel; a neutral lift keeps the panel's own colour and just raises
+    // the surface. Pair it with notifBorderDim, not the unread border.
+    readonly property color notifContentBg:      Qt.rgba(1, 1, 1, 0.045)          // weather / battery card bg
+
+    // Media card. It cannot use notifContentBg: its blurred album art is rounded
+    // by a MultiEffect mask, and the mask source only works while it is actually
+    // rendered — so it stays hidden behind an opaque base instead. This is that
+    // base, matched to how notifContentBg composites over notifPanelBg (≈#252331)
+    // so the card reads the same as the weather and battery cards next to it.
+    readonly property color notifMediaBg:        Qt.rgba(0.145, 0.137, 0.192, 1)  // opaque; mask backdrop
+    readonly property real  notifMediaArtAlpha:  0.50                             // blurred album art opacity
+    readonly property color notifMediaScrim:     Qt.rgba(0.05, 0.04, 0.12, 0.30)  // legibility scrim, art only
+
     // ── Notification geometry ─────────────────────────────────────────────
     readonly property int notifPanelWidth:   380
     readonly property int notifCardWidth:    360
@@ -124,6 +140,7 @@ QtObject {
     readonly property int  lockWidgetColWidth: 360   // matches notifCardWidth, the width they were tuned at
     readonly property int  lockWidgetGap:       40   // between the two columns
     readonly property int  lockWidgetTopGap:    48   // clock block -> widget row
+    readonly property int  lockBatteryGap:      20   // battery rings -> calendar below them
 
     // With no card behind them, the shade blocks need their own separation from
     // the wallpaper. Keep the shadow tight: a wide one reads as a smudge.
@@ -131,6 +148,28 @@ QtObject {
     readonly property real  lockShadowBlur:   0.45
     readonly property int   lockShadowOffset: 2
     readonly property color lockWidgetDivider: Qt.rgba(1, 1, 1, 0.16)  // internal rules, not an outline
+
+    // ── Battery widget ────────────────────────────────────────────────────
+    // Unfilled part of a battery ring. Light enough to read as an absence of
+    // charge rather than as a second arc.
+    readonly property color batteryRingTrack: Qt.rgba(1, 1, 1, 0.14)
+
+    readonly property int batteryRingSize:    64   // ring outer diameter
+    readonly property int batteryRingStroke:   6   // arc thickness
+    readonly property int batteryColWidth:    92   // one gauge column: ring + its two labels
+    readonly property int batteryGaugeGap:     8   // between gauge columns
+    readonly property int batteryLabelGap:     6   // ring -> percentage -> name
+    readonly property int batteryCardPad:     14   // card edge -> gauges
+    readonly property int batteryBoltSize:    20   // charging badge diameter
+
+    // Compact variant, for the notification centre: the same gauges at a size
+    // that suits a 380px panel sitting next to real content, rather than a
+    // lock screen where the row is the only thing on the wallpaper.
+    readonly property int batteryRingSizeSm:   40
+    readonly property int batteryRingStrokeSm:  4
+    readonly property int batteryColWidthSm:   64
+    readonly property int batteryCardPadSm:    10
+    readonly property int batteryBoltSizeSm:   13
 
     // ── Weather widget ────────────────────────────────────────────────────
     readonly property color weatherTrackBg:  Qt.rgba(1, 1, 1, 0.12)  // daily range-bar track

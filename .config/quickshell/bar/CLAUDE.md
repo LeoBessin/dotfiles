@@ -23,14 +23,16 @@ bar/
 │   ├── KeyboardBrightnessService.qml  # SINGLETON — keyboard backlight
 │   ├── NetworkService.qml             # SINGLETON — NetworkManager state
 │   ├── WeatherService.qml             # SINGLETON — Open-Meteo forecast polling
+│   ├── BatteryService.qml             # SINGLETON — UPower + BlueZ batteries, merged
 │   ├── BarWidget.qml                  # Base component for bar pill-widgets
 │   ├── CalendarView.qml               # Calendar tab component
 │   ├── WeatherWidget.qml              # Weather card (notification center)
+│   ├── BatteryWidget.qml              # Battery ring row (lock screen + notif center)
 │   ├── MediaPlayerWidget.qml          # MPRIS media player widget
 │   ├── PowerButton.qml                # Reusable power action button
 │   ├── notifications/
 │   │   ├── qmldir                     # Notification UI components
-│   │   ├── NotificationCenter.qml     # Slide-in panel (tabs: notifs, caffeine, weather, calendar, settings)
+│   │   ├── NotificationCenter.qml     # Slide-in panel (media, tabs: notifs, caffeine, weather, batteries, calendar, settings)
 │   │   ├── NotificationToast.qml      # Overlay window — shows up to 5 toasts
 │   │   ├── NotificationItem.qml       # Single notification card (history panel)
 │   │   ├── NotifAppGroup.qml          # App-grouped notification container
@@ -82,6 +84,11 @@ If you add a new singleton or a new `import` line to `shell.qml`, QuickShell req
 | `Theme.claude` | `#CC785C` | Anthropic brand |
 | `Theme.copilot` | `#F2F5F3` | Copilot brand |
 
+### Battery palette
+| Property | Value | Use |
+|---|---|---|
+| `Theme.batteryRingTrack` | `rgba(1,1,1,0.14)` | Unfilled part of a battery ring |
+
 ### Weather palette
 | Property | Value | Use |
 |---|---|---|
@@ -117,6 +124,14 @@ If you add a new singleton or a new `import` line to `shell.qml`, QuickShell req
 | `Theme.weatherDayRowHeight` | 24px |
 | `Theme.weatherHourSlots` | 6 |
 | `Theme.weatherDailyRows` | 5 |
+| `Theme.batteryRingSize` | 64px (ring outer diameter) |
+| `Theme.batteryRingStroke` | 6px |
+| `Theme.batteryColWidth` | 92px (one gauge: ring + its two labels) |
+| `Theme.batteryGaugeGap` | 8px |
+| `Theme.batteryLabelGap` | 6px |
+| `Theme.batteryCardPad` | 14px |
+| `Theme.batteryBoltSize` | 20px (charging badge) |
+| `Theme.battery*Sm` | 40 / 4 / 64 / 10 / 13 — compact ring, stroke, column, pad, badge (notification center) |
 
 ### Animation & Timings
 | Property | Value | Use |
@@ -125,7 +140,7 @@ If you add a new singleton or a new `import` line to `shell.qml`, QuickShell req
 | `Theme.animMed` | 220ms | Slide/position animations |
 | `Theme.toastDuration` | 5000ms | Toast auto-dismiss |
 | `Theme.markReadDelay` | 800ms | Auto-read on panel open |
-| `Theme.usageCacheMs` | 60000ms | Claude/Copilot usage cache TTL |
+| `Theme.usageCacheMs` | 60000ms | Claude/Copilot usage cache TTL (retired widget) |
 | `Theme.weatherPollMs` | 900000ms | Background forecast poll (Open-Meteo's own `current` interval) |
 | `Theme.weatherStaleMs` | 600000ms | On-open refresh threshold; also drives the stale marker |
 | `Theme.weatherRetryBaseMs` | 30000ms | First retry after a failed fetch, then doubling |
@@ -213,6 +228,36 @@ hand them to `Date.parse` directly — go through the private `_apiMs()`, which
 applies the `utc_offset_seconds` the API reports. Display labels are sliced
 straight out of the strings so they read in the location's own time.
 
+### `BatteryService`
+Every battery the machine can see, merged into one flat list. Two sources:
+`UPower.devices` (the laptop pack, plus HID++ and Bluetooth peripherals that
+upowerd tracks itself) and, for devices that only publish `org.bluez.Battery1`
+and never reach upowerd, a `bluetoothctl info` poll over connected devices.
+A device named by both sources is emitted once — the upowerd copy wins.
+
+Source 1 is live; source 2 is polled, because `bluetoothctl` is a one-shot with
+no signal to subscribe to.
+
+```qml
+BatteryService.devices   // array of plain JS objects, laptop first then by name:
+                         //   { key, name, icon, percent, charging, full, isLaptop }
+BatteryService.count     // int
+BatteryService.pollMs    // int — BlueZ poll interval, default 60000
+BatteryService.refresh()
+```
+
+`icon` is a Material Symbols glyph already chosen for the device type, so a
+consumer only has to draw it. `charging` is always false for a BlueZ-only
+device: BlueZ reports a level and never a direction.
+
+The service also owns mains detection, because the charging state depends on it
+and nothing in Quickshell's UPower binding exposes it (see rule 11):
+
+```qml
+BatteryService.acOnline  // bool — a charger is attached, polled from sysfs
+BatteryService.acPollMs  // int  — mains poll interval, default 2000
+```
+
 ### `CaffeineState`
 Controls `systemd-inhibit` to prevent sleep.
 ```qml
@@ -257,7 +302,36 @@ D-Bus → NotificationServer.onNotification
    for a weather fetch at once on startup (cache load, fallback timer, config
    arriving late); `WeatherService._fetchWeather` guards on `running` so they do
    not abort each other into a spurious failure and backoff.
-9. **Fullscreen overlays declare their own blur region.** A new `PanelWindow` that is a fullscreen transparent surface with a card inside must set `BackgroundEffect.blurRegion: Region { item: <card>; radius: <card radius> }` (`import Quickshell.Wayland`). A compositor-side `blur true` layer rule would blur the whole screen, because it applies to the surface rectangle and neither niri nor the region protocol looks at per-pixel alpha. The matching `xray false` layer rules live in `contrib/niri/config.kdl` — without them niri blurs the wallpaper instead of the windows actually behind the card.
+9. **`Flow` left-aligns its children.** `BatteryWidget` trims the Flow's width
+   to a whole number of gauge columns and centres the Flow itself, because
+   anchoring a full-width Flow to the centre only centres the box, not the
+   gauges inside it.
+10. **Fullscreen overlays declare their own blur region.** A new `PanelWindow` that is a fullscreen transparent surface with a card inside must set `BackgroundEffect.blurRegion: Region { item: <card>; radius: <card radius> }` (`import Quickshell.Wayland`). A compositor-side `blur true` layer rule would blur the whole screen, because it applies to the surface rectangle and neither niri nor the region protocol looks at per-pixel alpha. The matching `xray false` layer rules live in `contrib/niri/config.kdl` — without them niri blurs the wallpaper instead of the windows actually behind the card.
+
+11. **`PendingCharge` alone does not mean charging, and `UPower.onBattery`
+    cannot be used to check.** upowerd maps sysfs "Not charging" to
+    `PendingCharge`, and this machine's ASUS pack emits it in bursts *while on
+    battery* — its 75/80% charge thresholds keep the embedded controller
+    flipping — which flashed a bolt and a green charging glyph on an unplugged
+    laptop.
+
+    `UPower.onBattery` looks like the fix and is not: upowerd derives it from
+    battery *state*, so when the pack claims `PendingCharge` upowerd sees
+    nothing discharging and sets `onBattery` false — false in exactly the case
+    that needs it true. Measured over two minutes on battery, 30 of 60 samples
+    read `state=pending-charge` with `onBattery=false` while `ADP0/online`
+    stayed 0 throughout.
+
+    So mains comes from sysfs. `BatteryService` enumerates the `Mains`/USB-PD
+    supplies once, polls each one's `online` through a `FileView`, and publishes
+    `acOnline`; `PendingCharge` counts as charging only when that is true.
+    Power supplies only — a peripheral charging over USB is not one and is
+    exempt, or it would stop reading as charging whenever the laptop ran on its
+    own pack. Applied in `BatteryService._isCharging` and `right/Battery.qml`.
+
+12. **`UPowerDevice` has no `online`.** The line-power device is therefore
+    stateless in Quickshell, which is why `BatteryService` skips
+    `UPowerDeviceType.LinePower` and reads sysfs for mains instead.
 
 ---
 

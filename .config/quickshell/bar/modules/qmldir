@@ -12,8 +12,10 @@ singleton KeyboardBrightnessService 1.0 KeyboardBrightnessService.qml
 singleton NetworkService 1.0 NetworkService.qml
 singleton TotpVaultState 1.0 TotpVaultState.qml
 singleton WeatherService 1.0 WeatherService.qml
+singleton BatteryService 1.0 BatteryService.qml
 BarWidget 1.0 BarWidget.qml
 CalendarView 1.0 CalendarView.qml
 PowerButton 1.0 PowerButton.qml
 MediaPlayerWidget 1.0 MediaPlayerWidget.qml
 WeatherWidget 1.0 WeatherWidget.qml
+BatteryWidget 1.0 BatteryWidget.qml

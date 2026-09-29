@@ -12,9 +12,15 @@ BarWidget {
     property UPowerDevice bat: UPower.displayDevice
 
     property real percent:    bat ? Math.round(bat.percentage * 100) : 0
+    // PendingCharge is upowerd's reading of sysfs "Not charging", which this
+    // pack emits in bursts on battery power (its 75/80% charge thresholds keep
+    // the controller flipping), so it only counts as charging with a charger
+    // actually attached. BatteryService.acOnline reads that from sysfs —
+    // UPower.onBattery cannot answer it, see the note there.
     property bool charging:   bat ? (bat.state === UPowerDeviceState.Charging
                                   || bat.state === UPowerDeviceState.FullyCharged
-                                  || bat.state === UPowerDeviceState.PendingCharge) : false
+                                  || (bat.state === UPowerDeviceState.PendingCharge
+                                      && BatteryService.acOnline)) : false
     property bool full:       bat ? bat.state === UPowerDeviceState.FullyCharged : false
 
     function batteryIcon() {

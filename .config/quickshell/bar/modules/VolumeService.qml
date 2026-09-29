@@ -1,7 +1,6 @@
 pragma Singleton
 import QtQuick
-import Quickshell
-import Quickshell.Io
+import Quickshell.Services.Pipewire
 
 Item {
     id: root
@@ -9,60 +8,43 @@ Item {
     width: 0
     height: 0
 
-    property real volume: 0
-    property bool muted:  false
+    // Follows PipeWire's own default sink, so switching output — plugging in
+    // headphones, say — is picked up with no polling and no re-query.
+    readonly property PwNode sink: Pipewire.defaultAudioSink
 
-    function refresh() {
-        volumeFetcher.running = false
-        volumeFetcher.running = true
-    }
+    // PwNode.audio stays null unless the node is tracked, so bind whichever
+    // node is currently the default. This replaces the old `pactl subscribe`
+    // watcher: the service now talks to PipeWire directly and spawns no
+    // subprocess at all, so there is nothing left that can orphan itself and
+    // hold a pipewire-pulse client slot.
+    PwObjectTracker { objects: root.sink ? [root.sink] : [] }
+
+    readonly property PwNodeAudio audio: root.sink ? root.sink.audio : null
+
+    // True once a default sink exists and its audio data is live.
+    readonly property bool available: root.audio !== null
+
+    // 0-100, matching what the widgets render.
+    readonly property int  volume: root.audio ? Math.round(root.audio.volume * 100) : 0
+    readonly property bool muted:  root.audio ? root.audio.muted : false
+
+    readonly property real step: 0.05
 
     function toggleMute() {
-        muteToggle.running = false
-        muteToggle.running = true
+        if (root.audio) root.audio.muted = !root.audio.muted
     }
 
+    // delta > 0 raises, delta < 0 lowers. Capped at 100% to match the `-l 1`
+    // on niri's XF86AudioRaiseVolume binding.
     function setVolume(delta) {
-        volumeSet.command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@",
-                             (delta > 0 ? "5%+" : "5%-")]
-        volumeSet.running = false
-        volumeSet.running = true
+        if (!root.audio) return
+        var next = root.audio.volume + (delta > 0 ? root.step : -root.step)
+        root.audio.volume = Math.max(0, Math.min(1, next))
     }
 
-    Component.onCompleted: refresh()
-
-    Process {
-        id: volumeFetcher
-        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
-        stdout: SplitParser {
-            onRead: (line) => {
-                var m = line.match(/Volume:\s*([\d.]+)(\s+\[MUTED\])?/)
-                if (m) {
-                    root.volume = Math.round(parseFloat(m[1]) * 100)
-                    root.muted  = !!m[2]
-                }
-            }
-        }
-    }
-
-    Process {
-        id: pactlSubscribe
-        command: ["bash", "-c", "pactl subscribe | grep --line-buffered -E \"'(change|new|remove)' on (sink|server)\""]
-        running: true
-        stdout: SplitParser {
-            onRead: (_) => root.refresh()
-        }
-    }
-
-    Process {
-        id: muteToggle
-        command: ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]
-        onRunningChanged: if (!running) root.refresh()
-    }
-
-    Process {
-        id: volumeSet
-        command: ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%+"]
-        onRunningChanged: if (!running) root.refresh()
+    // Absolute percentage (0-100), for the notification centre slider.
+    function setVolumePercent(percent) {
+        if (!root.audio) return
+        root.audio.volume = Math.max(0, Math.min(1, percent / 100))
     }
 }

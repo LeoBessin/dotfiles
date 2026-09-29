@@ -3,3 +3,4 @@ IdleClock 1.0 IdleClock.qml
 AiWidget 1.0 AiWidget.qml
 TotpWidget 1.0 TotpWidget.qml
 DockerWidget 1.0 DockerWidget.qml
+Weather 1.0 Weather.qml

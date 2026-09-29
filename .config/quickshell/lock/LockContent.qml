@@ -185,9 +185,10 @@ Item {
                         }
                     }
 
-                    // Weather and calendar, both stripped of card and outline so
+                    // Weather on the left, the batteries stacked over the
+                    // calendar on the right — all stripped of card and outline so
                     // they read as content laid on the wallpaper rather than as
-                    // panels. Tops aligned; each keeps its own height.
+                    // panels. Tops aligned; each column keeps its own height.
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: Theme.lockWidgetGap
@@ -209,17 +210,40 @@ Item {
                             }
                         }
 
-                        CalendarView {
-                            id: cal
+                        Column {
                             width: Theme.lockWidgetColWidth
+                            spacing: Theme.lockBatteryGap
 
-                            layer.enabled: true
-                            layer.effect: MultiEffect {
-                                shadowEnabled:        true
-                                shadowColor:          Theme.lockShadowColor
-                                shadowBlur:           Theme.lockShadowBlur
-                                shadowVerticalOffset: Theme.lockShadowOffset
-                                blurMax:              Theme.lockShadowOffset * 8
+                            // Laptop pack plus whatever Bluetooth is connected.
+                            // Takes no height at all when nothing reports a
+                            // battery, and the calendar then sits where it was.
+                            BatteryWidget {
+                                width: Theme.lockWidgetColWidth
+                                cardColor:   "transparent"
+                                borderColor: "transparent"
+
+                                layer.enabled: true
+                                layer.effect: MultiEffect {
+                                    shadowEnabled:        true
+                                    shadowColor:          Theme.lockShadowColor
+                                    shadowBlur:           Theme.lockShadowBlur
+                                    shadowVerticalOffset: Theme.lockShadowOffset
+                                    blurMax:              Theme.lockShadowOffset * 8
+                                }
+                            }
+
+                            CalendarView {
+                                id: cal
+                                width: Theme.lockWidgetColWidth
+
+                                layer.enabled: true
+                                layer.effect: MultiEffect {
+                                    shadowEnabled:        true
+                                    shadowColor:          Theme.lockShadowColor
+                                    shadowBlur:           Theme.lockShadowBlur
+                                    shadowVerticalOffset: Theme.lockShadowOffset
+                                    blurMax:              Theme.lockShadowOffset * 8
+                                }
                             }
                         }
                     }

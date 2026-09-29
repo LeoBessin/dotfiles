@@ -25,7 +25,7 @@ Item {
     property color borderColor:  Theme.notifUnreadBorder
     property color dividerColor: Theme.notifBorderDim
 
-    function deg(v) { return Math.round(v) + "°" }
+    function deg(v) { return Math.round(v) + WeatherService.unit }
 
     Rectangle {
         id: card
@@ -234,7 +234,7 @@ Item {
                         Text {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text:  model.temp + "°"
+                            text:  root.deg(model.temp)
                             font.family:    Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                             font.weight:    Font.DemiBold
@@ -283,12 +283,12 @@ Item {
                         }
 
                         Text {
-                            text: model.minTemp + "°"
+                            text: root.deg(model.minTemp)
                             font.family:    Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                             color:          Theme.fgDim
                             horizontalAlignment: Text.AlignRight
-                            Layout.preferredWidth: 28
+                            Layout.preferredWidth: 36
                         }
 
                         // Range bar: the row's low→high span placed inside the
@@ -340,12 +340,12 @@ Item {
                         }
 
                         Text {
-                            text: model.maxTemp + "°"
+                            text: root.deg(model.maxTemp)
                             font.family:    Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                             color:          Theme.fg
                             horizontalAlignment: Text.AlignRight
-                            Layout.preferredWidth: 28
+                            Layout.preferredWidth: 36
                         }
                     }
                 }

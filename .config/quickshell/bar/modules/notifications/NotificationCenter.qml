@@ -43,14 +43,15 @@ PanelWindow {
             hideTimer.stop()
             markReadTimer.restart()
             panelContent.activeTab = 0
-            if (Date.now() - panelContent.claudeLastFetch > Theme.usageCacheMs) {
-                claudeUsageFetcher.running = false
-                claudeUsageFetcher.running = true
-            }
-            if (Date.now() - panelContent.copilotLastFetch > Theme.usageCacheMs) {
-                copilotUsageFetcher.running = false
-                copilotUsageFetcher.running = true
-            }
+            // Retired with the AI usage widget; nothing reads the result.
+            // if (Date.now() - panelContent.claudeLastFetch > Theme.usageCacheMs) {
+            //     claudeUsageFetcher.running = false
+            //     claudeUsageFetcher.running = true
+            // }
+            // if (Date.now() - panelContent.copilotLastFetch > Theme.usageCacheMs) {
+            //     copilotUsageFetcher.running = false
+            //     copilotUsageFetcher.running = true
+            // }
             WeatherService.refreshIfStale()
         } else {
             hideTimer.restart()
@@ -106,8 +107,6 @@ PanelWindow {
         // Active tab index: 0=Notifications, 1=Settings
         property int activeTab: 0
 
-        property real settingsVolume:        0
-        property bool settingsMuted:         false
         property real settingsBrightness:    50
         property int  settingsBrightnessMax: 100
 
@@ -127,14 +126,7 @@ PanelWindow {
             wallpaperLister.running = true
         }
 
-        // ── Settings tab: volume state ────────────────────────────────────
-        function refreshVolume() {
-            volumeFetcherSettings.running = false
-            volumeFetcherSettings.running = true
-        }
-
         Component.onCompleted: {
-            refreshVolume()
             brightGetCurrent.running     = true
             brightGetMax.running         = true
             wallpaperRootResolver.running = true
@@ -142,38 +134,8 @@ PanelWindow {
 
         onActiveTabChanged: {
             if (activeTab === 1) {
-                refreshVolume()
                 brightGetCurrent.running = true
             }
-        }
-
-        Process {
-            id: volumeFetcherSettings
-            command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
-            stdout: SplitParser {
-                onRead: (line) => {
-                    var m = line.match(/Volume:\s*([\d.]+)(\s+\[MUTED\])?/)
-                    if (m) {
-                        panelContent.settingsVolume = Math.round(parseFloat(m[1]) * 100)
-                        panelContent.settingsMuted  = !!m[2]
-                    }
-                }
-            }
-        }
-
-        Process {
-            id: pactlSubscribeSettings
-            command: ["bash", "-c", "pactl subscribe | grep --line-buffered -E \"'(change|new|remove)' on (sink|server)\""]
-            running: true
-            stdout: SplitParser {
-                onRead: (_) => panelContent.refreshVolume()
-            }
-        }
-
-        Process {
-            id: volumeSetSettings
-            command: ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "50%"]
-            onRunningChanged: if (!running) panelContent.refreshVolume()
         }
 
         Process {
@@ -305,16 +267,18 @@ PanelWindow {
             }
         }
 
-        Timer {
-            interval: 300000
-            running: root.isActive
-            repeat:  true
-            triggeredOnStart: false
-            onTriggered: {
-                claudeUsageFetcher.running = false; claudeUsageFetcher.running = true
-                copilotUsageFetcher.running = false; copilotUsageFetcher.running = true
-            }
-        }
+        // Usage refresh for the retired AI widget — see the block comment
+        // further down before switching this back on.
+        // Timer {
+        //     interval: 300000
+        //     running: root.isActive
+        //     repeat:  true
+        //     triggeredOnStart: false
+        //     onTriggered: {
+        //         claudeUsageFetcher.running = false; claudeUsageFetcher.running = true
+        //         copilotUsageFetcher.running = false; copilotUsageFetcher.running = true
+        //     }
+        // }
 
         ColumnLayout {
             anchors.fill:    parent
@@ -376,7 +340,13 @@ PanelWindow {
                 color:  Theme.notifBorderDim
             }
 
-            // ── AI usage widget ───────────────────────────────────────────
+            // ── AI usage widget (retired) ─────────────────────────────────
+            // Replaced by the battery rings, now under the weather card in
+            // the notifications tab. Kept verbatim, along with
+            // the two fetchers and the ClaudeBar helper further down, so
+            // restoring it is: drop this comment wrapper, then re-enable the
+            // on-open fetches in onIsActiveChanged and the refresh Timer.
+            /*
             Rectangle {
                 id: aiUsageWidget
                 property int aiTab: 0   // 0=Claude, 1=Copilot
@@ -610,12 +580,7 @@ PanelWindow {
                     }
                 }
             }
-
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color:  Theme.notifBorderDim
-            }
+            */
 
             // ── Tab content area ──────────────────────────────────────────
             Item {
@@ -731,6 +696,35 @@ PanelWindow {
                         // ── Weather widget ───────────────────────────────
                         WeatherWidget {
                             Layout.fillWidth: true
+
+                            // Lifted off the panel rather than painted a
+                            // different colour — see Theme.notifContentBg.
+                            cardColor:   Theme.notifContentBg
+                            borderColor: Theme.notifBorderDim
+                        }
+
+                        // ── Batteries ────────────────────────────────────
+                        // Sits under the weather card, above the calendar. Keeps
+                        // its default card colours so it reads like its two
+                        // neighbours; the lock screen strips them instead.
+                        // Hides itself, and closes the gap, when nothing
+                        // reports a battery.
+                        BatteryWidget {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 10
+
+                            // Same surface as the weather card above it.
+                            cardColor:   Theme.notifContentBg
+                            borderColor: Theme.notifBorderDim
+
+                            // Compact geometry: full-size rings are drawn for a
+                            // lock screen and dominate the panel here. Four fit
+                            // per row at this width.
+                            ringSize:    Theme.batteryRingSizeSm
+                            ringStroke:  Theme.batteryRingStrokeSm
+                            columnWidth: Theme.batteryColWidthSm
+                            cardPad:     Theme.batteryCardPadSm
+                            boltSize:    Theme.batteryBoltSizeSm
                         }
 
                         // Same divider style as the media/AI split above. The
@@ -785,14 +779,14 @@ PanelWindow {
                             spacing: 8
 
                             Text {
-                                text: panelContent.settingsMuted || panelContent.settingsVolume === 0
+                                text: VolumeService.muted || VolumeService.volume === 0
                                       ? ""
-                                      : panelContent.settingsVolume < 30 ? ""
-                                      : panelContent.settingsVolume < 70 ? ""
+                                      : VolumeService.volume < 30 ? ""
+                                      : VolumeService.volume < 70 ? ""
                                       : ""
                                 font.family:    Theme.iconFamily
                                 font.pixelSize: Theme.iconSize
-                                color: panelContent.settingsMuted ? Theme.fgDim : Theme.fg
+                                color: VolumeService.muted ? Theme.fgDim : Theme.fg
                             }
 
                             Text {
@@ -804,7 +798,7 @@ PanelWindow {
                             }
 
                             Text {
-                                text: panelContent.settingsMuted ? "mute" : panelContent.settingsVolume + "%"
+                                text: VolumeService.muted ? "mute" : VolumeService.volume + "%"
                                 font.family:    Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                                 color: Theme.fgDim
@@ -813,13 +807,8 @@ PanelWindow {
 
                         SettingsSlider {
                             Layout.fillWidth: true
-                            value: panelContent.settingsVolume
-                            onMoved: (v) => {
-                                panelContent.settingsVolume    = v
-                                volumeSetSettings.command      = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", v + "%"]
-                                volumeSetSettings.running      = false
-                                volumeSetSettings.running      = true
-                            }
+                            value: VolumeService.volume
+                            onMoved: (v) => VolumeService.setVolumePercent(v)
                         }
 
                         // Brightness label row

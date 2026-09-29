@@ -58,6 +58,7 @@ PanelWindow {
         DockerWidget {}
         SystemStats {}
         IdleClock { barWindow: root }
+        Weather   { barScreen: root.screen }
     }
 
     // CENTER — truly centered in the bar regardless of left/right widths
